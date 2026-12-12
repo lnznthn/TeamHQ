@@ -11,6 +11,8 @@ The data lives in a Google Sheet that you own, called the Team Board. Each assis
 - **Runs today** shows each expected run as reported, due, late or not watched.
 - **Dial** sets how much the team may notify, using the words listed in the Settings tab. The assistants read it from the sheet.
 
+On a touch screen, dragging down from the top of the HQ tab syncs with the board, as the status button does.
+
 ## Tabs
 
 A strip at the top holds three tabs: HQ, Docket and Ledger. HQ is this app. Docket and Ledger are two separate apps served from the same site (`../Docket/` and `../ledger/`); each opens in a frame the first time its tab is chosen and stays loaded after that. Team HQ opens on HQ every time it starts: no tab is remembered, and the address does not change with the tab.

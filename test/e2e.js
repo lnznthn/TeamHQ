@@ -170,6 +170,43 @@ const sharedHash = (html) => { const m = '/* end shared look */', a = html.index
   assert.ok(await shell.evaluate(() => !document.querySelector('.strip').inert && !document.querySelector('.sheet')), 'a dialog not yet drawn is dropped when HQ is left, so the strip stays usable');
   await tabTo('hq');
   assert.strictEqual((await state()).current, 'hq', 'and HQ can be reached again');
+  // Dragging down from the top of the HQ tab syncs; a short or sideways drag does not, and neither does one that starts in a dialog.
+  {
+    await shell.evaluate(() => { window.pulls = 0; const was = window.sync; window.sync = function () { window.pulls++; return was.apply(this, arguments); }; });
+    const pulls = () => shell.evaluate(() => window.pulls), mark = () => shell.evaluate(() => { const m = document.querySelector('.ptr'); return [m.style.opacity, m.classList.contains('spin'), m.querySelector('.vh').textContent]; });
+    const gone = () => shell.waitForFunction(() => { const m = document.querySelector('.ptr'); return m.style.opacity === '0' && !m.classList.contains('spin'); });
+    const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+    const drag = async (dx, dy, x0 = 150, y0 = 300) => {
+      await touch('touchStart', x0, y0);
+      for (let i = 1; i <= 10; i++) await touch('touchMove', x0 + dx * i / 10, y0 + dy * i / 10);
+      const seen = await mark();
+      await touch('touchEnd');
+      return seen;
+    };
+    assert.strictEqual(await shell.evaluate(() => document.querySelectorAll('body > .ptr').length), 1, 'the pull marker is a child of the page body, once');
+    assert.strictEqual(await shell.evaluate(() => document.scrollingElement.scrollTop), 0, 'the page is at the top');
+    let seen = await drag(0, 60);
+    await shell.waitForTimeout(600);
+    assert.ok(+seen[0] > 0 && seen[2] === 'Pull to sync' && await pulls() === 0, 'a short drag from the top shows the marker and does not sync');
+    await gone();
+    await drag(120, 20); await shell.waitForTimeout(400);
+    assert.strictEqual(await pulls(), 0, 'a sideways drag does not sync');
+    seen = await drag(0, 220);
+    assert.ok(+seen[0] === 1 && seen[2] === 'Release to sync', 'a long drag arms the marker');
+    await shell.waitForFunction(() => window.pulls === 1);
+    await gone();
+    assert.strictEqual(await pulls(), 1, 'letting go past the line syncs once');
+    assert.strictEqual((await mark())[2], 'Synced', 'the marker ends on Synced and goes away');
+    await shell.evaluate(() => { document.querySelector('[data-a="note"]').click(); });
+    await shell.waitForSelector('.sheet, .layer');
+    await drag(0, 220, 150, 120); await shell.waitForTimeout(700);
+    assert.strictEqual(await pulls(), 1, 'a drag with a dialog open does not sync');
+    await shell.locator('.layer [data-a="close"]').first().click(); await shell.waitForSelector('.layer', { state: 'detached' });
+    await tabTo('docket'); await shell.waitForTimeout(300);
+    await drag(0, 220, 150, 300); await shell.waitForTimeout(700);
+    assert.strictEqual(await pulls(), 1, 'a drag on another tab is left to that tab');
+    await tabTo('hq');
+  }
   await ctx.close();
   // The connection form refuses a malformed code and accepts a well-formed one.
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });

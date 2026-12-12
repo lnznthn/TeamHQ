@@ -128,6 +128,13 @@ textarea{min-height:88px;padding:10px 12px;resize:vertical;line-height:1.4}
   .item{min-height:40px}.btn,.tbtn,.sync,.seg button,.strip button{min-height:40px}
   input,textarea{font-size:14px}input{min-height:40px}.sync::before{inset:4px 0}
 }
+/* Pull to sync: the round marker that drops from under the header */
+.ptr{position:fixed;left:50%;top:0;z-index:4;width:36px;height:36px;margin-left:-18px;border-radius:50%;display:grid;place-items:center;background:var(--surface);color:var(--muted);border:1px solid var(--line);box-shadow:0 2px 8px rgba(0,0,0,.12);opacity:0;pointer-events:none;transform:translateY(-44px)}
+.ptr.arm,.ptr.spin{color:var(--accent)}
+.ptr.spin svg{animation:ptrspin .8s linear infinite}
+@keyframes ptrspin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.ptr.spin svg{animation:none}}
+.ptr .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 </style>
 </head>
 <body>
@@ -136,7 +143,7 @@ textarea{min-height:88px;padding:10px 12px;resize:vertical;line-height:1.4}
 <div class="frames"></div>
 <script>
 'use strict';
-var VERSION = '1.4.0';
+var VERSION = '1.5.0';
 var S = { conn: load('hq.conn'), board: load('hq.board'), at: load('hq.at') || '', open: {}, draft: {}, sheet: null, busy: false, err: '', toast: '', demo: false };
 var toastTimer = 0;
 
@@ -423,6 +430,93 @@ function demoCall(action, x) {
   if (action === 'note') DEMO.people.forEach(function (p) { if (p.role === x.role) p.queue.push({ id: 'H-' + Date.now(), time: DEMO.now, kind: 'fyi', from: DEMO.owner, subject: x.text.split('\n')[0].slice(0, 80), brief: x.text }); });
   return JSON.parse(JSON.stringify(DEMO));
 }
+
+// On a touch screen, dragging down from the top of the main scroll area syncs with the sheet. A single finger that starts on the area while it is scrolled
+// to the very top and moves down more than 10 px, further down than across, pulls a round marker down from under the header; any other move of more than
+// 10 px first leaves the touch to scrolling, swipes and taps. The marker follows the finger at half its distance and takes the accent colour past 64 px; letting go
+// there starts the sync and the marker spins until it is done (at least half a second, at most 35 seconds), and letting go short of it, or a cancelled
+// touch, puts the marker away. Fields, open sheets and dialogs, and a drag the app is already handling never start it, and a pull is ignored while one is syncing.
+function pullToSync(o) {
+  var box = document.createElement('div');
+  box.innerHTML = '<div class="ptr" aria-hidden="false"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="vh" role="status" aria-live="polite"></span></div>';
+  var el = box.firstChild;
+  document.body.appendChild(el);
+  var icon = el.querySelector('svg'), say = el.querySelector('.vh'), LINE = 64, SOFT = 110, EASE = 'transform .2s ease, opacity .2s ease';
+  var g = null, busyNow = false, armed = false;
+  function words(s) { if (say.textContent !== s) say.textContent = s; }
+  function away() {
+    el.classList.remove('arm', 'spin');
+    el.style.transition = EASE; el.style.opacity = '0'; el.style.transform = 'translateY(-44px)';
+  }
+  function done() { words('Synced'); away(); busyNow = false; }
+  function start() {
+    busyNow = true;
+    el.classList.add('arm', 'spin'); icon.style.transform = '';
+    el.style.transition = EASE; el.style.opacity = '1'; el.style.transform = 'translateY(4px)';
+    words('Syncing');
+    var t0 = Date.now();
+    var went;
+    try { went = o.run(); } catch (err) { went = false; }
+    if (went === false) {
+      words('Not connected'); el.classList.remove('arm', 'spin');
+      setTimeout(function () { away(); busyNow = false; }, 600);
+      return;
+    }
+    function check() {
+      var age = Date.now() - t0;
+      if ((!o.busy() && age >= 500) || age > 35000) done(); else setTimeout(check, 150);
+    }
+    setTimeout(check, 150);
+  }
+  document.addEventListener('touchstart', function (e) {
+    if (g && g.on) away();
+    g = null;
+    if (busyNow || e.touches.length !== 1 || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || o.blocked()) return;
+    var sc = o.scroller(e.target);
+    if (!sc || !o.atTop(sc)) return;
+    g = { sc: sc, x: e.touches[0].clientX, y: e.touches[0].clientY, on: false, pull: 0 };
+  }, { passive: true });
+  document.addEventListener('touchmove', function (e) {
+    if (!g) return;
+    if (e.touches.length !== 1) { if (g.on) away(); g = null; return; }
+    var t = e.touches[0], dx = t.clientX - g.x;
+    var dy = t.clientY - g.y;
+    if (!g.on) {
+      if (dy > 10 && dy > 1.5 * Math.abs(dx)) {
+        if (busyNow || o.blocked() || !o.atTop(g.sc)) { g = null; return; }
+        g.on = true; g.y = t.clientY; dy = 0;
+        el.style.top = o.top() + 'px'; el.style.transition = 'none';
+        el.classList.remove('arm', 'spin'); icon.style.transform = ''; armed = false;
+      } else { if (Math.abs(dx) > 10 || Math.abs(dy) > 10) g = null; return; }
+    }
+    if (e.cancelable) e.preventDefault();
+    var half = Math.max(0, dy) * 0.5, pull = half > SOFT ? SOFT + (half - SOFT) * 0.15 : half, prog = pull / LINE;
+    g.pull = pull;
+    el.style.transform = 'translateY(' + (pull - 44) + 'px)';
+    el.style.opacity = String(Math.min(1, prog * 1.4));
+    icon.style.transform = 'rotate(' + (prog * 270) + 'deg)';
+    if ((prog >= 1) !== armed) { armed = prog >= 1; if (armed) el.classList.add('arm'); else el.classList.remove('arm'); }
+    words(armed ? 'Release to sync' : 'Pull to sync');
+  }, { passive: false });
+  document.addEventListener('touchend', function () {
+    var d = g; g = null;
+    if (!d || !d.on) return;
+    if (d.pull >= LINE) start(); else away();
+  });
+  document.addEventListener('touchcancel', function () {
+    var d = g; g = null;
+    if (d && d.on) away();
+  });
+}
+pullToSync({
+  scroller: function (t) { return tab === 'hq' && !(t.closest && t.closest('.strip')) ? document.scrollingElement : null; },
+  atTop: function (el) { return el.scrollTop <= 0; },
+  top: function () { return document.querySelector('header.top').getBoundingClientRect().bottom + 6; },
+  run: function () { if (!S.conn && !S.demo) return false; sync(); },
+  busy: function () { return !!S.busy; },
+  // Not while a dialog is open. The Docket and Ledger tabs handle their own touches in their frames.
+  blocked: function () { return !!S.sheet; }
+});
 
 if (location.hash === '#demo') S.demo = true, S.board = null;
 render();
