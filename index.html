@@ -143,7 +143,7 @@ textarea{min-height:88px;padding:10px 12px;resize:vertical;line-height:1.4}
 <div class="frames"></div>
 <script>
 'use strict';
-var VERSION = '1.5.0';
+var VERSION = '1.6.0';
 var S = { conn: load('hq.conn'), board: load('hq.board'), at: load('hq.at') || '', open: {}, draft: {}, sheet: null, busy: false, err: '', toast: '', demo: false };
 var toastTimer = 0;
 
@@ -245,9 +245,9 @@ function personHtml(p, i) {
     h += row(qid, p.queue.length + ' waiting for ' + esc(p.name));
     if (S.open[qid]) h += '<div class="body">' + p.queue.map(function (q) { return '<div><p><b>' + esc(q.subject) + '</b></p><p class="hint">From ' + esc(q.from) + ' · ' + esc(when(q.time)) + '</p><p class="txt">' + esc(q.brief) + '</p></div>'; }).join('') + '</div>';
   }
-  var room = safeUrl(p.room) || 'https://claude.ai/new?q=' + encodeURIComponent(p.name + ', ');
+  var room = safeUrl(p.room); // no room link set: no room button
   var desk = safeUrl(p.desk);
-  return h + '<div class="acts"><a class="btn primary" href="' + esc(room) + '" target="_blank" rel="noopener">' + (safeUrl(p.room) ? 'Open room' : 'Open chat') + '</a>'
+  return h + '<div class="acts">' + (room ? '<a class="btn primary" href="' + esc(room) + '" target="_blank" rel="noopener">Open room</a>' : '')
     + '<button class="tbtn" data-a="note" data-role="' + esc(p.role) + '">Leave a note</button>'
     + (desk ? '<a class="tbtn" href="' + esc(desk) + '" target="_blank" rel="noopener">Desk</a>' : '') + '</div></section>';
 }
@@ -306,14 +306,14 @@ function render() {
   document.querySelector('.strip').inert = !!S.sheet && tab === 'hq'; // the strip sits outside #app, so it is set here
   var h = '<header class="top"' + bg + '><h1>Team HQ</h1><button class="sync' + (S.err ? ' err' : '') + '" data-a="status">' + esc(stat) + '</button></header><main' + bg + '>';
   if (!b) {
-    h += '<section class="sec" aria-label="Welcome"><p class="empty">Team HQ shows what each assistant last reported, what is waiting on you, and whether today\'s scheduled runs happened. Connect it to your Team Board sheet to begin.</p>'
+    h += '<section class="sec" aria-label="Welcome"><p class="empty">Team HQ shows the latest report from each area, what is waiting on you, and whether today\'s scheduled runs happened. Connect it to your Team Board sheet to begin.</p>'
       + '<div class="acts"><button class="btn primary" data-a="status">Connect</button><button class="tbtn" data-a="demo">See sample data</button></div></section>';
   } else {
     h += (S.err ? '<div class="banner err" role="status">' + esc(S.err) + '</div>' : '') + bannerHtml(b) + needsHtml(b)
       + '<div class="grid">' + b.people.map(personHtml).join('') + '</div>'
       + '<div class="lower">' + runsHtml(b) + '<div class="side"><section class="sec" aria-labelledby="h-dial"><h2 id="h-dial">Dial</h2><div class="seg" role="group" aria-labelledby="h-dial">'
       + (b.dials && b.dials.length ? b.dials : [b.dial]).map(function (d) { return '<button data-a="dial" data-v="' + esc(d) + '" aria-pressed="' + (b.dial === d) + '">' + esc(d) + '</button>'; }).join('')
-      + '</div><p class="hint note">How much the team may notify you.</p></section></div></div>';
+      + '</div><p class="hint note">How much each area may notify you.</p></section></div></div>';
   }
   h += '</main>' + sheetHtml() + (S.toast ? '<div class="toast" role="status">' + esc(S.toast) + '</div>' : '');
   var main = document.querySelector('main'), top = main ? window.scrollY : 0;
@@ -414,13 +414,13 @@ function demoBoard() {
   var today = d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
   return { version: VERSION, now: today + ' 09:40', today: today, dial: 'mode 2', dials: ['mode 1', 'mode 2', 'mode 3'], owner: 'Owner', taskApp: '',
     people: [
-      { role: 'A', name: 'Assistant A', label: 'Role A', room: '', desk: '', lastSeen: today + ' 08:31', queue: [{ id: 'C-1', time: today + ' 08:50', kind: 'request', from: 'Assistant C', subject: 'Request 1', brief: 'Text of request 1.' }],
+      { role: 'A', name: 'Area A', label: 'Role A', room: '', desk: '', lastSeen: today + ' 08:31', queue: [{ id: 'C-1', time: today + ' 08:50', kind: 'request', from: 'Area C', subject: 'Request 1', brief: 'Text of request 1.' }],
         reports: [{ id: 'A-1', time: today + ' 08:31', subject: 'Report 1', needs: true, brief: 'Line 1 of report 1.\nLine 2 of report 1.\nLine 3 of report 1.' }, { id: 'A-0', time: '2026-01-05 08:31', subject: 'Report 0', needs: false, brief: 'Text of report 0.' }] },
-      { role: 'B', name: 'Assistant B', label: 'Role B', room: '', desk: '', lastSeen: today + ' 09:15', queue: [], reports: [{ id: 'B-1', time: '2026-01-02 16:00', subject: 'Report 2', needs: false, brief: 'Line 1 of report 2.\nLine 2 of report 2.' }] },
-      { role: 'C', name: 'Assistant C', label: 'Role C', room: '', desk: '', lastSeen: today + ' 08:50', queue: [], reports: [] }
+      { role: 'B', name: 'Area B', label: 'Role B', room: '', desk: '', lastSeen: today + ' 09:15', queue: [], reports: [{ id: 'B-1', time: '2026-01-02 16:00', subject: 'Report 2', needs: false, brief: 'Line 1 of report 2.\nLine 2 of report 2.' }] },
+      { role: 'C', name: 'Area C', label: 'Role C', room: '', desk: '', lastSeen: today + ' 08:50', queue: [], reports: [] }
     ],
-    needs: [{ id: 'B-2', from: 'Assistant B', role: 'B', time: today + ' 09:15', kind: 'request', subject: 'Request 2', brief: 'Text of request 2. Nothing has been sent.', due: today + ' 17:00', trust: 'team', link: '' }],
-    runs: [{ run: 'Run 1', role: 'A', name: 'Assistant A', days: 'Daily', dueBy: '09:00', scheduled: '08:30', status: 'ok', at: today + ' 08:31' }, { run: 'Run 2', role: 'C', name: 'Assistant C', days: 'Daily', dueBy: '09:15', scheduled: '09:00', status: 'late', at: '' }, { run: 'Run 3', role: 'C', name: 'Assistant C', days: 'Daily', dueBy: '20:00', scheduled: '19:00', status: 'due', at: '' }, { run: 'Run 4', role: 'B', name: 'Assistant B', days: 'Sat', dueBy: '16:00', scheduled: '15:30', status: 'not today', at: '' }],
+    needs: [{ id: 'B-2', from: 'Area B', role: 'B', time: today + ' 09:15', kind: 'request', subject: 'Request 2', brief: 'Text of request 2. Nothing has been sent.', due: today + ' 17:00', trust: 'team', link: '' }],
+    runs: [{ run: 'Run 1', role: 'A', name: 'Area A', days: 'Daily', dueBy: '09:00', scheduled: '08:30', status: 'ok', at: today + ' 08:31' }, { run: 'Run 2', role: 'C', name: 'Area C', days: 'Daily', dueBy: '09:15', scheduled: '09:00', status: 'late', at: '' }, { run: 'Run 3', role: 'C', name: 'Area C', days: 'Daily', dueBy: '20:00', scheduled: '19:00', status: 'due', at: '' }, { run: 'Run 4', role: 'B', name: 'Area B', days: 'Sat', dueBy: '16:00', scheduled: '15:30', status: 'not today', at: '' }],
     watchdog: { lastCheck: today + ' 09:10', late: [{ date: today, run: 'Run 2' }], hasTopic: true } };
 }
 function demoCall(action, x) {

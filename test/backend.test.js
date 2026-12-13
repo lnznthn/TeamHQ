@@ -1,9 +1,9 @@
 const assert = require('assert');
 const { makeEnv } = require('./mock');
 const HEAD = ['Row ID', 'Time', 'Kind', 'To', 'Re', 'Subject', 'Brief', 'Due', 'Needs owner', 'State', 'Source trust', 'Link'];
-const SETTINGS = [['Setting', 'Value', 'What it does'], ['Roles', 'A, B, C', ''], ['A name', 'Assistant A', ''], ['B name', 'Assistant B', ''], ['C name', 'Assistant C', ''], ['Owner name', 'Owner', ''],
+const SETTINGS = [['Setting', 'Value', 'What it does'], ['Roles', 'A, B, C', ''], ['A name', 'Area A', ''], ['B name', 'Area B', ''], ['C name', 'Area C', ''], ['Owner name', 'Owner', ''],
   ['Dial', 'mode 2', ''], ['Dial options', 'mode 1, mode 2, mode 3', ''], ['Quiet hours start', '20:00', ''], ['Quiet hours end', '08:00', ''], ['Max alerts per day', '2', '']];
-const OUT_A = 'Out_Assistant A', OUT_B = 'Out_Assistant B', OUT_C = 'Out_Assistant C';
+const OUT_A = 'Out_Area A', OUT_B = 'Out_Area B', OUT_C = 'Out_Area C';
 let passed = 0;
 function test(name, fn) { fn(); passed++; console.log('ok  ' + name); }
 function fresh(nowIso, opts) {
@@ -125,14 +125,14 @@ test('the board shows reports, what needs the owner, queues and run status', () 
   const env = fresh();
   env.append(OUT_A, ['A-1', '2026-11-23 08:31', 'report', 'Owner', '', 'Report 1', 'Text 1', '', 'N', 'new', 'team', '']);
   env.append(OUT_A, ['A-1-2', '2026-11-23 08:31', 'heartbeat', 'Owner', '', 'Run 1', '', '', 'N', 'done', 'team', '']);
-  env.append(OUT_C, ['C-1', '2026-11-23 08:40', 'request', 'Assistant A', '', 'Request 1', 'Text of request 1', '', 'N', 'new', 'team', '']);
+  env.append(OUT_C, ['C-1', '2026-11-23 08:40', 'request', 'Area A', '', 'Request 1', 'Text of request 1', '', 'N', 'new', 'team', '']);
   env.append(OUT_B, ['B-1', '2026-11-23 08:50', 'request', 'Owner', '', 'Request 2', 'Text of request 2', '2026-11-24', 'Y', 'new', 'team', '']);
   env.setNow('2026-11-23T09:30:00Z');
   const b = env.post({ action: 'board' }).data;
-  assert.strictEqual(b.people[0].name, 'Assistant A');
+  assert.strictEqual(b.people[0].name, 'Area A');
   assert.strictEqual(b.people[0].reports[0].subject, 'Report 1');
-  assert.strictEqual(b.people[0].queue.length, 1); assert.strictEqual(b.people[0].queue[0].from, 'Assistant C');
-  assert.strictEqual(b.needs.length, 1); assert.strictEqual(b.needs[0].from, 'Assistant B');
+  assert.strictEqual(b.people[0].queue.length, 1); assert.strictEqual(b.people[0].queue[0].from, 'Area C');
+  assert.strictEqual(b.needs.length, 1); assert.strictEqual(b.needs[0].from, 'Area B');
   // A report marked Y is flagged on its card and never becomes a standing request; an old request drops off after two weeks.
   env.append(OUT_A, ['A-2', '2026-11-23 09:10', 'report', 'Owner', '', 'Report 2', 'Text 2', '', 'Y', 'new', 'team', '']);
   env.append(OUT_B, ['B-0', '2026-11-01 08:50', 'request', 'Owner', '', 'Request 0', '', '', 'Y', 'new', 'team', '']);
@@ -156,7 +156,7 @@ test('roles, labels and the dial words come from the Settings tab', () => {
 
 test('a sheet made before the Roles row keeps its roles, and setup adds only new rows, at the end', () => {
   const env = makeEnv({ now: new Date('2026-11-23T07:00:00Z') });
-  const old = [['Setting', 'Value', 'What it does'], ['A name', 'Assistant A', ''], ['B name', 'Assistant B', ''], ['C name', 'Assistant C', ''], ['Owner name', 'Owner', ''],
+  const old = [['Setting', 'Value', 'What it does'], ['A name', 'Area A', ''], ['B name', 'Area B', ''], ['C name', 'Area C', ''], ['Owner name', 'Owner', ''],
     ['Dial', 'mode 2', ''], ['Quiet hours start', '20:00', ''], ['Quiet hours end', '08:00', ''], ['Max alerts per day', '2', '']];
   env.seed('Settings', old);
   assert.deepStrictEqual(env.ctx.roles_(env.ctx.settings_()), ['A', 'B', 'C']);
@@ -178,7 +178,7 @@ test('a reply answers a request once; a note and the dial are recorded', () => {
   env.post({ action: 'reply', re: 'B-1', state: 'declined' });
   const hq = env.rows('Out_HQ');
   assert.strictEqual(hq.length, 2, 'the first answer stands');
-  assert.deepStrictEqual([hq[1][2], hq[1][3], hq[1][4], hq[1][9], hq[1][10]], ['reply', 'Assistant B', 'B-1', 'done', 'owner']);
+  assert.deepStrictEqual([hq[1][2], hq[1][3], hq[1][4], hq[1][9], hq[1][10]], ['reply', 'Area B', 'B-1', 'done', 'owner']);
   b = env.post({ action: 'note', role: 'C', text: 'Note 2\nLine 2' }).data;
   assert.strictEqual(b.people[2].queue[0].subject, 'Note 2');
   b = env.post({ action: 'dial', value: 'mode 3' }).data;
@@ -192,15 +192,15 @@ test('the digest holds only what is open, and is rewritten after a check and aft
   env.append(OUT_A, ['A-0', '2026-11-20 08:31', 'report', 'Owner', '', 'Report 0', 'Text 0', '', 'N', 'new', 'team', '']);
   env.append(OUT_A, ['A-1', '2026-11-23 08:31', 'report', 'Owner', '', 'Report 1', 'Text 1', '', 'N', 'new', 'team', '']);
   env.append(OUT_A, ['A-1-2', '2026-11-23 08:31', 'heartbeat', 'Owner', '', 'Run 1', '', '', 'N', 'done', 'team', '']);
-  env.append(OUT_C, ['C-1', '2026-11-23 08:40', 'request', 'Assistant A', '', 'Request 1', 'Text of request 1', '', 'N', 'new', 'team', '']);
+  env.append(OUT_C, ['C-1', '2026-11-23 08:40', 'request', 'Area A', '', 'Request 1', 'Text of request 1', '', 'N', 'new', 'team', '']);
   env.append(OUT_B, ['B-1', '2026-11-23 08:50', 'request', 'Owner', '', 'Request 2', 'Text of request 2', '2026-11-24', 'Y', 'new', 'team', '']);
   env.setNow('2026-11-24T00:00:00Z'); // 00:00 Tuesday: Run 3 never reported on Monday
   env.ctx.watchdog();
   let d = env.rows('Digest').slice(1);
   assert.deepStrictEqual(d.map(r => r[0]), ['updated', 'needs owner', 'waiting', 'latest report', 'late run']);
   assert.strictEqual(d[0][2], '2026-11-24 00:00');
-  assert.deepStrictEqual([d[1][1], d[1][3], d[1][4]], ['B-1', 'Assistant B', 'Owner']);
-  assert.deepStrictEqual([d[2][1], d[2][3], d[2][4]], ['C-1', 'Assistant C', 'Assistant A']);
+  assert.deepStrictEqual([d[1][1], d[1][3], d[1][4]], ['B-1', 'Area B', 'Owner']);
+  assert.deepStrictEqual([d[2][1], d[2][3], d[2][4]], ['C-1', 'Area C', 'Area A']);
   assert.deepStrictEqual([d[3][1], d[3][7]], ['A-1', 'Text 1']);
   assert.deepStrictEqual([d[4][2], d[4][6]], ['2026-11-23', 'Run 3']);
   env.post({ action: 'reply', re: 'B-1', state: 'done' });
@@ -269,6 +269,16 @@ test('owner text that looks like a formula is stored as text, and only recent ro
   env.ctx.OUT_ROWS_ = 1;
   env.append(OUT_B, ['B-2', '2026-11-23 09:00', 'request', 'Owner', '', 'Request 2', '', '', 'Y', 'new', 'team', '']);
   assert.deepStrictEqual(env.post({ action: 'board' }).data.needs.map(n => n.id), ['B-2']);
+});
+
+test('a new sheet starts with placeholder areas, and the room row says an empty link shows no room button', () => {
+  const env = makeEnv();
+  env.ctx.setup();
+  const val = {}; env.rows('Settings').slice(1).forEach(r => { val[r[0]] = r; });
+  assert.strictEqual(val['Roles'][1], 'Area A, Area B, Area C');
+  assert.deepStrictEqual(Object.keys(env.state.sheets).filter(n => n.startsWith('Out_')).sort(), ['Out_Area A', 'Out_Area B', 'Out_Area C', 'Out_HQ']);
+  assert.ok(/no room button/.test(val['Area A room'][2]), 'room help');
+  assert.strictEqual(JSON.parse(env.ctx.doGet().text).data.version, '1.3.0');
 });
 
 console.log(passed + ' checks passed');

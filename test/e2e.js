@@ -32,7 +32,13 @@ const sharedHash = (html) => { const m = '/* end shared look */', a = html.index
     await page.goto(base + '#demo');
     await page.waitForSelector('.sec');
     const shot = n => page.screenshot({ path: path.join(__dirname, 'shots', v.name + n + '.png'), fullPage: true });
-    assert.strictEqual(await page.locator('section[aria-labelledby^="h-"]:has(.acts)').count(), 3, 'three assistant cards');
+    assert.strictEqual(await page.locator('section[aria-labelledby^="h-"]:has(.acts)').count(), 3, 'three area cards');
+    // A card with no room link shows no room button; a card with one shows it.
+    const roomLinks = () => page.evaluate(() => [...document.querySelectorAll('section[aria-labelledby^="h-"] .acts a.btn')].map(a => [a.closest('section').getAttribute('aria-labelledby'), a.textContent, a.getAttribute('href')]));
+    assert.deepStrictEqual(await roomLinks(), [], 'no room link, no room button');
+    await page.evaluate(() => { S.board.people[2].room = 'https://example.com/room'; render(); });
+    assert.deepStrictEqual(await roomLinks(), [['h-C', 'Open room', 'https://example.com/room']], 'only the card with a room link shows the room button');
+    await page.evaluate(() => { S.board.people[2].room = ''; render(); });
     assert.ok((await page.locator('.banner.danger').innerText()).includes('Run 2 did not report'));
     // Runs that are not today stay out of the list and are only counted.
     const runs = await page.locator('#h-runs').locator('xpath=..').innerText();
@@ -59,7 +65,7 @@ const sharedHash = (html) => { const m = '/* end shared look */', a = html.index
     await shot('-open');
     await page.locator('[data-a="reply"][data-state="done"]').click();
     await page.waitForSelector('text=No decision is waiting on you.');
-    // Leave a note for the third assistant; it shows up in that card's queue.
+    // Leave a note for the third area; it shows up in that card's queue.
     await page.locator('[data-a="note"][data-role="C"]').click();
     assert.strictEqual(await page.locator('.sheet').getAttribute('aria-modal'), 'true');
     assert.ok(await page.evaluate(() => document.querySelector('main').inert), 'page behind the dialog is inert');
@@ -67,7 +73,7 @@ const sharedHash = (html) => { const m = '/* end shared look */', a = html.index
     await page.locator('#noteText').fill('Note 2\nLine 2');
     await shot('-note');
     await page.locator('[data-a="sendNote"]').click();
-    await page.waitForSelector('text=1 waiting for Assistant C');
+    await page.waitForSelector('text=1 waiting for Area C');
     assert.ok(await page.evaluate(() => document.activeElement.dataset.role === 'C'), 'focus returns to the control that opened the dialog');
     // The dial.
     await page.locator('[data-a="dial"][data-v="mode 3"]').click();

@@ -3,16 +3,16 @@
  *
  * It does two jobs:
  *   1. Watchdog: once an hour it compares the runs listed in the Expected tab with the reports
- *      each assistant posted, and sends one short phone alert when a run did not report.
- *      It runs on Google's side, so it keeps working when the assistants cannot run.
+ *      posted for each area, and sends one short phone alert when a run did not report.
+ *      It runs on Google's side, so it keeps working when the sessions that post cannot run.
  *   2. Data feed for the Team HQ app: one POST returns the board, and the app can post
  *      the owner's replies, notes and the dial setting.
  *   3. Digest: after each check and each tap in the app it rewrites the Digest tab with only what is
- *      still open, so an assistant reads one short tab and never the full history.
+ *      still open, so a session reads one short tab and never the full history.
  *
- * Names of people and assistants, the assistants' roles and labels, and the Dial's words live in the Settings tab, never in this file.
+ * Names of people and areas, the areas' roles and labels, and the Dial's words live in the Settings tab, never in this file.
  */
-var VERSION_ = '1.2.1';
+var VERSION_ = '1.3.0';
 var OUT_ROWS_ = 1000; // only the newest rows of each Out_ tab are read, so a year of history stays fast
 var MAX_BODY_ = 20000;
 var OUT_HEAD_ = ['Row ID', 'Time', 'Kind', 'To', 'Re', 'Subject', 'Brief', 'Due', 'Needs owner', 'State', 'Source trust', 'Link'];
@@ -23,17 +23,17 @@ var DIGEST_HEAD_ = ['Section', 'Row ID', 'Time', 'From', 'To', 'Kind', 'Subject'
 var DAYS_ = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 // A row whose name holds * is made once per role in the Roles setting, with * replaced by the role.
 var SETTINGS_ = [
-  ['Roles', 'Assistant A, Assistant B, Assistant C', 'The assistants\' roles in card order, separated by commas. The Expected tab names these roles.'],
-  ['* name', '*', "This assistant's name. The handoff tab is Out_ followed by this name."],
-  ['* label', '*', "Shown in Team HQ beside this assistant's name."],
-  ['Owner name', 'Owner', 'The name the assistants use in the To column for the owner.'],
+  ['Roles', 'Area A, Area B, Area C', 'The areas\' roles in card order, separated by commas. The Expected tab names these roles.'],
+  ['* name', '*', "This area's name. The handoff tab is Out_ followed by this name."],
+  ['* label', '*', "Shown in Team HQ beside this area's name."],
+  ['Owner name', 'Owner', 'The name used in the To column for the owner.'],
   ['Dial', 'normal', 'One of the Dial options.'],
-  ['Dial options', '', 'The words the Dial offers, separated by commas. The assistants read the chosen one from the Dial row. Empty: the Dial shows only its current value.'],
+  ['Dial options', '', 'The words the Dial offers, separated by commas. Each area\'s sessions read the chosen one from the Dial row. Empty: the Dial shows only its current value.'],
   ['Quiet hours start', '', 'No missed-run alerts are sent from this time (HH:MM). Leave both empty for no quiet hours.'],
   ['Quiet hours end', '', 'Alerts held overnight are sent at the first check after this time (HH:MM).'],
   ['Max alerts per day', '2', 'The watchdog sends at most this many pushes in one day.'],
-  ['* room', '', "Link to this assistant's chat room."],
-  ['* desk', '', "Link to this assistant's desk doc."],
+  ['* room', '', "Link to this area's room. Empty: the card shows no room button."],
+  ['* desk', '', "Link to this area's desk doc."],
   ['Task app', '', 'Link shown in Team HQ for opening the task list.'],
   ['Reports kept in Team HQ', '5', 'How many past reports each card can show.']
 ];
@@ -300,7 +300,7 @@ function watchdog() {
   var res = null, failure = null;
   try {
     try { res = check_(); } catch (err) { failure = err; Logger.log('The check failed: ' + err); }
-    // The Digest is rewritten even when the check failed, so assistants never read a stale tab.
+    // The Digest is rewritten even when the check failed, so no session reads a stale tab.
     try { writeDigest_(); } catch (err) { failure = failure || err; Logger.log('The digest failed: ' + err); }
   } finally {
     lock.releaseLock();
@@ -418,7 +418,7 @@ function board_() {
 }
 
 /**
- * Rewrites the Digest tab: what is waiting on the owner, what is waiting for each assistant, each assistant's
+ * Rewrites the Digest tab: what is waiting on the owner, what is waiting for each area, each area's
  * latest report, and runs that did not report today or yesterday. The script is this tab's only writer.
  */
 function writeDigest_() {
@@ -463,12 +463,12 @@ function reply_(body) {
   if (out.some(function (o) { return o.re === re; })) return; // already answered; the first answer stands
   appendHq_([hqId_(), nowText_(), 'reply', names[target.role], re, safe_('Re: ' + target.subject.slice(0, 200)), safe_(s_(body.note).slice(0, 1000)), '', 'N', state, 'owner', '']);
 }
-/** The owner leaves a note for one assistant; it is read at that assistant's next live session. */
+/** The owner leaves a note for one area; it is read at that area's next live session. */
 function note_(body) {
   var set = settings_(), names = names_(set);
   var role = roles_(set).filter(function (r) { return r === s_(body.role); })[0];
   var text = s_(body.text).slice(0, 2000);
-  if (!role || !text) throw new Error('A note needs an assistant and some text');
+  if (!role || !text) throw new Error('A note needs an area and some text');
   appendHq_([hqId_(), nowText_(), 'fyi', names[role], '', safe_(text.split('\n')[0].slice(0, 80)), safe_(text), '', 'N', 'new', 'owner', '']);
 }
 function dial_(body) {

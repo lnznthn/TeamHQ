@@ -1,15 +1,15 @@
 # Team HQ
 
-Team HQ is a front desk for a small team of AI assistants that work for one person. It runs in a browser on a phone and on a computer and shows three things: what each assistant last reported, which requests are waiting on the owner, and whether today's scheduled runs happened.
+Team HQ is a front desk for one person's life areas, where AI sessions do work for that person. It runs in a browser on a phone and on a computer and shows three things: the latest report from each area, which requests are waiting on the owner, and whether today's scheduled runs happened.
 
-The data lives in a Google Sheet that you own, called the Team Board. Each assistant appends rows to its own tab. A script in the sheet checks once an hour that every expected run reported, and sends a short phone alert through [ntfy](https://ntfy.sh) when one did not. The check runs on Google's side, so it keeps working when the assistants cannot run.
+The data lives in a Google Sheet that you own, called the Team Board. Each area has its own tab, and the sessions working in that area append rows to it. A script in the sheet checks once an hour that every expected run reported, and sends a short phone alert through [ntfy](https://ntfy.sh) when one did not. The check runs on Google's side, so it keeps working when those sessions cannot run.
 
 ## What it does
 
-- **Needs you** lists requests an assistant marked for the owner. Approve or decline with an optional note; the answer is appended to the board for the assistant to read.
-- **Team** has one card per assistant, in the order of the Roles setting: the latest report, earlier reports, handoffs waiting for that assistant, a button that opens its chat room, and a note box. The first card's latest report starts open.
+- **Needs you** lists requests marked for the owner in any area. Approve or decline with an optional note; the answer is appended to the board for that area to read.
+- **Areas** has one card per area, in the order of the Roles setting: the latest report, earlier reports, handoffs waiting for that area, a button that opens its room when a room link is set, and a note box. A card with no room link shows no room button. The first card's latest report starts open.
 - **Runs today** shows each expected run as reported, due, late or not watched.
-- **Dial** sets how much the team may notify, using the words listed in the Settings tab. The assistants read it from the sheet.
+- **Dial** sets how much each area may notify, using the words listed in the Settings tab. Each area's sessions read it from the sheet.
 
 On a touch screen, dragging down from the top of the HQ tab syncs with the board, as the status button does.
 
@@ -28,7 +28,7 @@ The link in HQ that opened the task list is gone, because the Docket tab replace
 1. Create a Google Sheet. Open **Extensions > Apps Script**, replace the editor's contents with `apps-script/Code.gs`, and save.
 2. In the Apps Script editor, open **Project Settings** and set the time zone you live in. Set the same time zone for the spreadsheet under **File > Settings**.
 3. Reload the sheet. Choose **Team HQ > Set up or repair** and approve the permissions it asks for (the sheet, an hourly timer, and sending the alert to ntfy.sh).
-4. In the **Settings** tab, list the assistants' roles under **Roles** (separated by commas, in the order of their cards), then fill the **Dial options** and the owner's name. Run **Team HQ > Set up or repair** again: it adds a name, label, room and desk row for each role and a tab for each name. Fill those rows, then list the scheduled runs in the **Expected** tab: the run's name, the role that posts it (one of the roles), the days it runs (`Daily`, `Mon-Fri`, `Sat`), and the time by which it should have reported.
+4. In the **Settings** tab, list the areas' roles under **Roles** (separated by commas, in the order of their cards), then fill the **Dial options** and the owner's name. Run **Team HQ > Set up or repair** again: it adds a name, label, room and desk row for each role and a tab for each name. Fill those rows, then list the scheduled runs in the **Expected** tab: the run's name, the role that posts it (one of the roles), the days it runs (`Daily`, `Mon-Fri`, `Sat`), and the time by which it should have reported.
 5. Install the ntfy app on the phone and subscribe to a topic made of 16 or more random letters and digits. Choose **Team HQ > Set the alert topic**, paste the topic, then **Team HQ > Send a test alert**. The topic works like a password, so the alerts carry run names only.
 6. In the Apps Script editor choose **Deploy > New deployment > Web app**, with **Execute as: Me** and **Who has access: Anyone**. The key from the next step is what protects the data.
 7. Copy the **Web app URL** (it ends in `/exec`). Back in the sheet choose **Team HQ > Show connection code** to get the key. The connection code is the URL, then `#`, then the key.
@@ -42,12 +42,12 @@ To host your own copy, fork this repository and turn on GitHub Pages for the `ma
 
 | Tab | Writer | Purpose |
 | --- | --- | --- |
-| `Out_<name>` (one per assistant) | That assistant | Reports, handoffs, replies and one `heartbeat` row per scheduled run. Rows are appended and never edited. |
+| `Out_<name>` (one per area) | That area's sessions | Reports, handoffs, replies and one `heartbeat` row per scheduled run. Rows are appended and never edited. |
 | `Out_HQ` | The app | The owner's approvals, declines and notes. |
 | `Expected` | The owner | The runs the watchdog looks for. |
 | `Settings` | The owner | The roles, and for each its name, label, room and desk links; the owner's name; the dial and its words; quiet hours and the daily alert cap. New rows are always added at the end. The `Task app` row is unused since version 1.3.0. |
 | `Watchdog` | The script | One row per run per day: reported, late, and when an alert went out. |
-| `Digest` | The script | Only what is still open: requests waiting on the owner, handoffs waiting for each assistant, each assistant's latest report, and late runs. Assistants read this tab so they never load the full history. |
+| `Digest` | The script | Only what is still open: requests waiting on the owner, handoffs waiting for each area, each area's latest report, and late runs. Sessions read this tab so they never load the full history. |
 
 A scheduled run reports by appending a row whose Kind is `heartbeat` and whose Subject is the run's exact name from the Expected tab.
 
